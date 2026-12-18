@@ -1,0 +1,12 @@
+
+> realcontact@0.2.0 audit
+> python3 scripts/audit-gate2.py
+
+taxonomy=25_sections/4053_categories PASS
+mapping_tiers=6 explicit tiers PASS
+provider_interface=single PASS
+zip_fixture_resolution=90210,10001,60601 PASS
+nearest_first_radius_filter=PASS
+csp_no_unsafe_inline_and_security_headers=PASS
+hours_rating_fields=ABSENT
+sample_data_disclosure=PASS

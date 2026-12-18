@@ -1,0 +1,2 @@
+Command: npm install --ignore-scripts --no-audit --no-fund
+Result: timed out after 120 seconds in this authoring environment. Dependencies were not installed.

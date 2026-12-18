@@ -1,0 +1,11 @@
+
+> realcontact@0.2.0 taxonomy:verify
+> python3 scripts/verify-taxonomy.py
+
+sections=25
+categories=4053
+mapping_tiers={child:99, exact:711, fuzzy:83, manual:62, parent:987, section:2111}
+unique_gcid=4053/4053
+deterministic_seed=PASS
+routes=section,category
+zip_fixtures=90210,10001,60601
