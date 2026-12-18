@@ -23,7 +23,8 @@ for route in ["app/section/[slug]/page.tsx","app/category/[slug]/page.tsx"]:
     assert (root/route).is_file()
 source=(root/"lib/contact-provider.ts").read_text()
 assert "postal/resolve" in source
-assert "postalcode:zip" in (root/"app/api/postal/resolve/route.ts").read_text()
+assert "resolvePostalCode(zip,country)" in (root/"app/api/postal/resolve/route.ts").read_text()
+assert "postalcode:zip" in (root/"lib/postal.ts").read_text()
 assert "contactProvider" in source and "resolveZip" in source
 print("sections=25")
 print("categories=4053")

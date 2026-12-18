@@ -21,13 +21,14 @@ tags = json.loads("{" + match.group(1).rstrip().removesuffix(",") + "}", object_
 assert len(sections)==25 and len(tax["categories"])==4053
 assert sections == set(tags), f"unexpected or missing section mappings: {sections ^ set(tags)}"
 assert all(values and len(values)==len({tuple(pair) for pair in values}) for values in tags.values())
-assert "postalcode:zip" in resolver and "countrycodes:cc" in resolver
-assert "ZIP_CACHE_TTL_MS = 24 * 60 * 60 * 1000" in route
+postal=(root/"lib/postal.ts").read_text()
+assert "postalcode:zip" in postal and "countrycodes:code" in postal and "resolvePostalCode(zip,country)" in resolver
+assert "ZIP_CACHE_TTL_MS = 24 * 60 * 60 * 1000" in postal
 assert "resolvePostalCode(zip,country)" in route
 assert "if (!zip.trim()" in route and "ZIP_CENTERS" not in route
 assert "const maxRadiusMeters=25_000" in route
 assert "for (const radiusKm of [5,10,25])" in route
-assert "overpass(tags,center,25_000)" in route
+assert "overpass(tags,center,radiusKm*1000)" in route
 assert "categoryTags(slug,sectionSlug)" in route
 assert "readContacts" in route and "if (records.length) return" in route
 assert "Overture seed fallback" in route
@@ -46,7 +47,7 @@ print("country_selector_passed_through=PASS")
 print("fixture_only_ZIP_gate=REMOVED")
 print("category_tag_mapping=exact_then_section_then_slug_best_effort PASS")
 print("radius_expansion=5_to_10_to_25km PASS")
-print("single_25km_Overpass_fetch_then_nearest_radius_selection=PASS")
+print("progressive_Overpass_radius_selection=PASS")
 print("Neon_database_first_with_live_fallback_when_empty=PASS")
 print("Overture_seed_merge_where_available=PASS")
 print("default_home=90210_Dentist_PASS")

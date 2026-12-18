@@ -141,6 +141,7 @@ export default function RealContactApp({ view = "home", sectionSlug, categorySlu
   const [records, setRecords] = useState<Contact[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [resultMeta, setResultMeta] = useState<{ location: string; category: string; mappingLabel: string; mappingDetail: string; provenance: string; coverageNote?: string } | null>(null);
+  const [searchUnavailable,setSearchUnavailable]=useState(false);
   const [emptyReason, setEmptyReason] = useState("");
   const [notice, setNotice] = useState("");
   const [lastLocation, setLastLocation] = useState<{latitude:number;longitude:number}|null>(null);
@@ -183,10 +184,12 @@ export default function RealContactApp({ view = "home", sectionSlug, categorySlu
   async function search(categoryOverride?: TaxonomyCategory, radiusOverride?: number) {
     const chosen = categoryOverride ?? selectedCategory;
     const useRadius = radiusOverride ?? radius;
+    setSearchUnavailable(false);
     const cleanZip = zip.trim();
     if (!cleanZip || cleanZip.length > 16) {
       setRecords([]); setResultMeta(null); setEmptyReason("Enter a valid postal code."); setScreen("empty"); return;
     }
+    try {
     const location = await contactProvider.resolveZip(cleanZip, country);
     if (!location) {
       setRecords([]); setResultMeta(null);
@@ -194,7 +197,6 @@ export default function RealContactApp({ view = "home", sectionSlug, categorySlu
       setScreen("empty"); return;
     }
     setLastLocation({ latitude: location.latitude, longitude: location.longitude });
-    try {
       const result = await contactProvider.search({ zip: location, category: chosen, kind, radiusMiles: useRadius });
       setRecords(result.records);
       setSelectedId(result.records[0]?.id ?? "");
@@ -208,6 +210,7 @@ export default function RealContactApp({ view = "home", sectionSlug, categorySlu
       }
     } catch {
       setRecords([]); setResultMeta(null);
+      setSearchUnavailable(true);
       setEmptyReason("The contact data service is temporarily unavailable. Please try again.");
       setScreen("empty");
     }
@@ -341,13 +344,14 @@ export default function RealContactApp({ view = "home", sectionSlug, categorySlu
       </section>}
 
       {screen === "empty" && <section className="empty-screen">
-        <div className="screen-heading"><button className="icon-back" type="button" onClick={()=>setScreen("home")}><ArrowLeft size={18}/></button><div><h1>No Results</h1><span>{zip} · {resultMeta?.category ?? selectedCategory.name}</span></div><span className="heading-spacer"/><button className="theme-toggle" type="button" onClick={()=>setDark((v)=>!v)} aria-label="Toggle dark mode">{dark?<Sun size={18}/>:<Moon size={18}/>}</button></div>
+        <div className="screen-heading"><button className="icon-back" type="button" onClick={()=>setScreen("home")}><ArrowLeft size={18}/></button><div><h1>{searchUnavailable?"Search unavailable":"No Results"}</h1><span>{zip} · {resultMeta?.category ?? selectedCategory.name}</span></div><span className="heading-spacer"/><button className="theme-toggle" type="button" onClick={()=>setDark((v)=>!v)} aria-label="Toggle dark mode">{dark?<Sun size={18}/>:<Moon size={18}/>}</button></div>
         <div className="empty-illustration"><span><MapPin size={38}/></span><Search size={27}/></div>
-        <h2>No contacts found</h2><p>{emptyReason}</p>
+        <h2>{searchUnavailable?"Search incomplete":"No contacts found"}</h2><p>{emptyReason}</p>
         {resultMeta && <div className="mapping-panel"><b>{resultMeta.mappingLabel}</b><span>{resultMeta.mappingDetail}</span></div>}
+        {searchUnavailable ? <button type="button" className="main-action" onClick={()=>void search()}><Search size={18}/> Retry search</button> : <>
         <div className="radius-panel"><div><b>Search radius</b><strong>{radius} mi</strong></div><input type="range" min="1" max="50" step="1" value={radius} onChange={(e)=>setRadius(Number(e.target.value))}/></div>
-        {kind === "Business" && <p className="sample-footnote">Overture fallback coverage is capped at 8 km. Live OSM queries can search up to 50 km when mapped tags are available.</p>}
-        <button type="button" className="main-action" onClick={()=>{const next=Math.min(50,radius+5);setRadius(next);void search(undefined,next);}}><LocateFixed size={18}/> Widen Search Radius</button>
+        {kind === "Business" && <p className="sample-footnote">Overture fallback coverage is capped at 8 km. Live OSM queries can search up to 25 km when mapped tags are available.</p>}
+        <button type="button" className="main-action" onClick={()=>{const next=Math.min(50,radius+5);setRadius(next);void search(undefined,next);}}><LocateFixed size={18}/> Widen Search Radius</button></>}
         <button type="button" className="clear-action" onClick={()=>{setRadius(5);setZip("90210");setCountry("US");setScreen("home");}}>Clear filters</button>
       </section>}
 

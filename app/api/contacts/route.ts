@@ -19,14 +19,8 @@ type ContactRow = {
   confidence?: number; sample: false;
 };
 
-type ZipCenter = { city: string; state: string; country: string; lat: number; lon: number };
-const ZIP_CACHE = new Map<string,{expires:number; value:ZipCenter}>();
-const ZIP_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const COUNTRY_CODES: Record<string,string> = {
-  US:"us", CA:"ca", GB:"gb", UK:"gb", AU:"au", IN:"in", BD:"bd", ID:"id",
-  DE:"de", FR:"fr", SG:"sg", MY:"my", PH:"ph", PK:"pk", NL:"nl", NZ:"nz",
-  IE:"ie", IT:"it", ES:"es", BR:"br", MX:"mx", ZA:"za", JP:"jp", KR:"kr",
-};
+import { COUNTRY_CODES, resolvePostalCode } from "@/lib/postal";
+import { providerJSON, nominatim } from "@/lib/osm-http";
 const LABELS: Record<string,string> = {
   dentist:"Dentist", restaurant:"Restaurant", attorney:"Attorney", "beauty-salon":"Beauty salon",
 };
@@ -75,9 +69,9 @@ const SECTION_TAGS: Record<string, Array<[string,string]>> = {
   "places-landmarks":[["tourism","attraction"],["historic","monument"],["tourism","viewpoint"]],
   "construction-trades":[["office","construction_company"],["craft","carpenter"],["craft","electrician"],["craft","plumber"]],
 };
-const cache = new Map<string,{ expires:number; records:ContactRow[]; source:"Live OSM"|"Overture snapshot"; checked:string; liveStatus:string }>();
+const cache = new Map<string,{expires:number; payload:{records:ContactRow[];liveStatus:string;checkedAt:string;coverageNote:string;emptyReason?:string}}>();
 const rate = new Map<string,{ start:number; count:number }>();
-let lastNominatimRequest = 0;
+
 const CACHE_TTL_MS = 120_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 12;
@@ -109,27 +103,6 @@ function categoryTags(slug:string,sectionSlug:string):Array<[string,string]> {
   if (/hotel|lodging|travel/.test(normalized)) inferred.push(["tourism","hotel"],["tourism","guest_house"]);
   if (/car|auto|vehicle/.test(normalized)) inferred.push(["shop","car_repair"],["shop","car"]);
   return inferred;
-}
-async function resolvePostalCode(zip:string,country:string):Promise<ZipCenter|null> {
-  const code=COUNTRY_CODES[country.toUpperCase()];
-  if (!code || !zip.trim()) return null;
-  const key=`${country.toUpperCase()}:${zip.trim().toLowerCase()}`, now=Date.now(), cached=ZIP_CACHE.get(key);
-  if (cached && cached.expires>now) return cached.value;
-  const url=`https://nominatim.openstreetmap.org/search?${new URLSearchParams({
-    postalcode:zip.trim(),countrycodes:code,format:"jsonv2",addressdetails:"1",limit:"1"
-  })}`;
-  const response=await fetchTimed(url,{headers:{"Accept":"application/json","User-Agent":"RealContact/0.5 (postal-code geocoder)"}},10_000);
-  if (!response.ok) throw new Error(`Postal geocoding unavailable (HTTP ${response.status}).`);
-  const rows=await response.json() as Array<{lat:string;lon:string;display_name?:string;address?:Record<string,string>}>;
-  const firstRow=rows[0];
-  if (!firstRow) return null;
-  const a=firstRow.address??{};
-  const value:ZipCenter={lat:Number(firstRow.lat),lon:Number(firstRow.lon),country:country.toUpperCase(),
-    city:a.city??a.town??a.village??a.municipality??a.county??"",state:a.state??a.state_district??"",
-  };
-  if (!Number.isFinite(value.lat)||!Number.isFinite(value.lon)) return null;
-  ZIP_CACHE.set(key,{expires:now+ZIP_CACHE_TTL_MS,value});
-  return value;
 }
 function elementPoint(el:OSMElement):Point|undefined {
   if (el.lat!==undefined && el.lon!==undefined) return {lat:el.lat,lon:el.lon};
@@ -165,7 +138,7 @@ function fromOSM(el:OSMElement, point:Point, center:Point, label:string, checked
     distanceKm:distanceKm(center,point), lat:point.lat, lon:point.lon, confidence:0.85, sample:false,
   };
 }
-function overtureRows(zip:string,slug:string,center:Point,radiusKm:number,checked:string):ContactRow[] {
+function overtureRows(zip:string,slug:string,radiusKm:number):ContactRow[] {
   const key=OVERTURE_KEYS[slug];
   if (!key) return [];
   return (places as PlaceRow[]).filter(r=>r.zip===zip&&r.category===key&&r.distanceKm<=radiusKm)
@@ -193,47 +166,44 @@ function merge(live:ContactRow[],base:ContactRow[]) {
   }
   return kept.sort((a,b)=>a.distanceKm-b.distanceKm);
 }
-async function fetchTimed(url:string,init:RequestInit,ms:number) {
-  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),ms);
-  try { return await fetch(url,{...init,signal:controller.signal,cache:"no-store"}); }
-  finally { clearTimeout(timer); }
-}
-async function overpass(tags:Array<[string,string]>,center:Point,radius:number):Promise<OSMElement[]> {
-  const clauses=tags.map(([k,v])=>`nwr["${k}"="${v}"](around:${radius},${center.lat},${center.lon});`).join("");
-  const body=`[out:json][timeout:12];(${clauses});out center tags;`;
-  let lastError:unknown;
+type Tags=Array<[string,string]>;
+async function overpass(tags:Tags,center:Point,radius:number):Promise<OSMElement[]> {
+  const clauses=tags.map(([k,v])=>`nwr["${k}"="${v}"]["name"](around:${radius},${center.lat},${center.lon});`).join("");
+  const query=`[out:json][timeout:5];(${clauses});out center 1500;`;
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
-      const res=await fetchTimed(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","User-Agent":"RealContact/0.4 (public contact directory)"},body:`data=${encodeURIComponent(body)}`},14_000);
-      if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
-      const data=await res.json() as {elements?:OSMElement[]};
-      return data.elements ?? [];
-    } catch(e) { lastError=e; }
+      const data=await providerJSON<{elements?:OSMElement[];remark?:string}>(
+        endpoint+"?"+new URLSearchParams({data:query}),6500);
+      if (data.remark || !Array.isArray(data.elements)) throw new Error(data.remark || "Missing elements");
+      return data.elements;
+    } catch(error) {
+      console.warn("Overpass",new URL(endpoint).hostname,error instanceof Error?error.message.slice(0,220):"unavailable");
+    }
   }
-  throw lastError instanceof Error?lastError:new Error("Overpass unavailable");
+  throw new Error("Overpass unavailable");
 }
-async function nominatimFallback(tags:Array<[string,string]>,zip:string,country:string,center:Point):Promise<OSMElement[]> {
-  const tag=tags[0];
-  const wait = 1000 - (Date.now() - lastNominatimRequest);
-  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-  lastNominatimRequest = Date.now();
-  if (!tag) return [];
-  const countryCode=COUNTRY_CODES[country.toUpperCase()];
-  const query=`${tag[1].replaceAll("_"," ")} near ${zip}, ${country}`;
-  const url=`https://nominatim.openstreetmap.org/search?${new URLSearchParams({q:query,countrycodes:countryCode,format:"jsonv2",addressdetails:"1",extratags:"1",namedetails:"1",limit:"50"})}`;
-  const res=await fetchTimed(url,{headers:{"Accept":"application/json","User-Agent":"RealContact/0.4 (public contact directory)"}},10_000);
-  if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
-  const rows=await res.json() as Array<{osm_type:string;osm_id:number;lat:string;lon:string;name?:string;display_name?:string;address?:Record<string,string>;extratags?:Record<string,string>;type?:string;class?:string}>;
-  return rows.map(row=>{
+
+type PlaceHit={osm_type:string;osm_id:number;lat:string;lon:string;name?:string;display_name?:string;
+  address?:Record<string,string>;extratags?:Record<string,string>;type?:string;category?:string;class?:string};
+async function nominatimFallback(tags:Tags,country:string,center:Point,radiusKm:number):Promise<OSMElement[]> {
+  const dy=radiusKm/110.5,dx=dy/Math.max(0.01,Math.cos(center.lat*Math.PI/180));
+  const viewbox=[Math.max(-180,center.lon-dx),Math.min(90,center.lat+dy),
+    Math.min(180,center.lon+dx),Math.max(-90,center.lat-dy)].join(",");
+  const rows=await nominatim<PlaceHit>(new URLSearchParams({
+    q:`[${tags[0][1].replaceAll("_"," ")}]`,countrycodes:COUNTRY_CODES[country],
+    bounded:"1",viewbox,format:"jsonv2",addressdetails:"1",extratags:"1",namedetails:"1",limit:"40"
+  }));
+  return rows.filter(row=>row?.osm_id && tags.some(([key,value])=>
+    (row.category??row.class)===key && row.type===value || row.extratags?.[key]===value)).map(row=>{
     const tagsOut:Record<string,string>={...(row.extratags??{})};
     const address=row.address??{};
     const addressMap:Record<string,string>={"house_number":"addr:housenumber","road":"addr:street","neighbourhood":"addr:suburb","suburb":"addr:suburb","city":"addr:city","town":"addr:city","village":"addr:city","state":"addr:state","postcode":"addr:postcode","country":"addr:country"};
     for (const [key,value] of Object.entries(address)) if (addressMap[key] && value) tagsOut[addressMap[key]]=value;
     if (row.name) tagsOut.name=row.name;
     if (row.display_name && !tagsOut["addr:street"]) tagsOut["addr:full"]=row.display_name;
-    if (row.type) tagsOut[row.class??"amenity"]=row.type;
+    if (row.type) tagsOut[row.category??row.class??"amenity"]=row.type;
     return {type:row.osm_type==="relation"?"relation":row.osm_type==="way"?"way":"node",id:row.osm_id,lat:Number(row.lat),lon:Number(row.lon),tags:tagsOut};
-  }).filter(el=>!!elementPoint(el)&&distanceKm(center,elementPoint(el)!)<=25);
+  }).filter(el=>Number.isFinite(el.lat)&&Number.isFinite(el.lon)&&distanceKm(center,el)<=radiusKm);
 }
 
 export async function GET(request:NextRequest) {
@@ -242,7 +212,7 @@ export async function GET(request:NextRequest) {
   const radiusMiles=Number(params.get("radiusMiles")??"5"),kind=params.get("kind")??"Business";
   if (!zip.trim()||zip.length>16||!Number.isFinite(radiusMiles)||radiusMiles<1||radiusMiles>50||!COUNTRY_CODES[country])
     return NextResponse.json({error:"Provide a valid postal code, supported country and radius."},{status:400});
-  let postal:ZipCenter|null;
+  let postal;
   try { postal=await resolvePostalCode(zip,country); }
   catch { return NextResponse.json({error:"Postal-code lookup is temporarily unavailable. Please retry."},{status:503}); }
   if (!postal) return NextResponse.json({records:[],liveStatus:"Postal code not found",emptyReason:`${zip} could not be resolved in ${country}. Check the postal code and country.`,checkedAt:new Date().toISOString()},{status:200});
@@ -277,43 +247,46 @@ export async function GET(request:NextRequest) {
   if(state.count>RATE_LIMIT)return NextResponse.json({error:"Search rate limit reached. Try again in one minute."},{status:429,headers:{"Retry-After":"60"}});
   const cacheKey=`${country}:${zip}:${slug}:${sectionSlug}:${maxRadiusMeters}:${kind}`;
   const hit=cache.get(cacheKey);
-  if(hit&&hit.expires>now)return NextResponse.json({records:hit.records,liveStatus:hit.liveStatus,checkedAt:hit.checked,cached:true});
-  const base=overtureRows(zip,slug,center,8,checked).map((row)=>({...row,source:"Overture seed fallback",lastChecked:"2026-12-16 · static seed snapshot"}));
-  let live:ContactRow[]=[],liveStatus="Live OSM unavailable",searchedRadiusKm=0,liveError="";
-  if(tags.length){
-    searchedRadiusKm=25;
-    try {
-      const elements=await overpass(tags,center,25_000);
-      const candidates=elements.flatMap(el=>{const point=elementPoint(el);if(!point)return[];const row=fromOSM(el,point,center,label,checked);return row?[row]:[];})
-        .sort((a,b)=>a.distanceKm-b.distanceKm);
-      for (const radiusKm of [5,10,25]) {
-        live=candidates.filter((row)=>row.distanceKm<=radiusKm);
-        searchedRadiusKm=radiusKm;
-        if (live.length) break;
+  if(!refresh&&hit&&hit.expires>now)return NextResponse.json({...hit.payload,cached:true});
+  const base=(country==="US"?overtureRows(zip,slug,8):[]).map((row)=>({...row,source:"Overture seed fallback",lastChecked:"2026-12-16 · static seed snapshot"}));
+  let live:ContactRow[]=[], searchedRadiusKm=0, fallback=false, unavailable=false;
+  if (tags.length) {
+    for (const radiusKm of [5,10,25]) {
+      searchedRadiusKm=radiusKm;
+      let elements:OSMElement[]=[];
+      if (!fallback) {
+        try { elements=await overpass(tags,center,radiusKm*1000); }
+        catch { fallback=true; }
       }
-      liveStatus=`Live OSM · ${live.length} mapped records · ${searchedRadiusKm} km`;
-    } catch(error) {
-      liveError=error instanceof Error?error.message:"Live OSM unavailable";
-      try {
-        const elements=await nominatimFallback(tags,zip,country,center);
-        const candidates=elements.flatMap(el=>{const point=elementPoint(el);if(!point)return[];const row=fromOSM(el,point,center,label,checked);return row?[row]:[];})
-          .sort((a,b)=>a.distanceKm-b.distanceKm);
-        for (const radiusKm of [5,10,25]) {
-          live=candidates.filter((row)=>row.distanceKm<=radiusKm);
-          searchedRadiusKm=radiusKm;
-          if (live.length) break;
-        }
-        liveStatus=`Nominatim fallback · ${live.length} mapped records · ${searchedRadiusKm} km`;
-      } catch { liveStatus="Live sources unavailable · Overture fallback"; }
+      if (fallback) {
+        try { elements=await nominatimFallback(tags,country,center,radiusKm); }
+        catch { unavailable=true; break; }
+      }
+      live=elements.flatMap(el=>{
+        const point=elementPoint(el);
+        if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lon)) return [];
+        const row=fromOSM(el,point,center,label,checked);
+        return row && row.distanceKm<=radiusKm ? [row] : [];
+      });
+      if (live.length) break;
     }
-  } else liveStatus="No OSM tag mapping for this category · Overture fallback";
-  const sourceRows=live.length?merge(live,base):base;
-  const records=sourceRows.map(r=>({...r,source:r.source,lastChecked:r.source==="Live OSM"?checked:r.lastChecked}));
-  const source=live.length?"Live OSM":"Overture snapshot";
-  cache.set(cacheKey,{expires:now+CACHE_TTL_MS,records,source,checked,liveStatus});
-  return NextResponse.json({
-    records,liveStatus,checkedAt:checked,cached:false,
-    coverageNote:live.length?`${live.length} live OSM records retrieved within ${searchedRadiusKm} km; merged with available Overture seed rows.`:(!databaseConfigured()?"DATABASE_URL missing · Overture seed fallback only. ":"")+`Live lookup returned no matching records after widening to ${searchedRadiusKm} km. ${base.length} Overture seed rows are available.`,
-    emptyReason:records.length?undefined:(tags.length?`No matching OSM or Overture records found within 25 km of ${zip}, ${country}. ${liveError?`Live provider detail: ${liveError}`:"The live query completed without matching places."}`:`No OSM mapping is available for this category and no Overture seed rows match ${zip}.`),
-  },{headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+  }
+  const provider=fallback?"Nominatim fallback":"Overpass";
+  const records=live.length?merge(live,base):base;
+  const liveStatus=unavailable?"Live sources unavailable":!tags.length?"No OSM mapping":
+    `${provider} · ${live.length} mapped records · ${searchedRadiusKm} km`;
+  const incomplete=unavailable || (fallback && !live.length);
+  const emptyReason=records.length?undefined:incomplete?
+    "Live search incomplete. Please retry shortly.":!tags.length?
+    "No OSM mapping or matching seed records for this category.":
+    `No matching OSM or Overture records within 25 km of ${zip}, ${country}.`;
+  const coverageNote=[liveStatus,base.length?
+    `${base.length} Overture seed rows${databaseConfigured()?"":" · DATABASE_URL missing"}`:""].filter(Boolean).join(" · ");
+  const payload={records,liveStatus,checkedAt:checked,coverageNote,emptyReason};
+  if (records.length && !incomplete) {
+    if (cache.size>=200) cache.delete(cache.keys().next().value??"");
+    cache.set(cacheKey,{expires:Date.now()+CACHE_TTL_MS,payload});
+  }
+  return NextResponse.json(payload,{status:incomplete&&!records.length?503:200,
+    headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }

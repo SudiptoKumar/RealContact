@@ -34,7 +34,8 @@ function mappingPresentation(category: TaxonomyCategory) {
 export const contactProvider: ContactDataProvider = {
   async resolveZip(zip, country) {
     const response = await fetch(`/api/postal/resolve?${new URLSearchParams({zip,country})}`, {cache:"no-store"});
-    if (!response.ok) return null;
+    if (response.status===404 || response.status===400) return null;
+    if (!response.ok) throw new Error("Postal lookup unavailable");
     return await response.json() as ZipLocation;
   },
   async search(request) {

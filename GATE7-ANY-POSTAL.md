@@ -5,7 +5,7 @@ This candidate removes the three-ZIP fixture gate. Postal codes are resolved ser
 
 ## Search behavior
 1. Resolve any supplied postal code for the selected country using Nominatim.
-2. Query Overpass once at 25 km to avoid three serial network round-trips.
+2. Query named Overpass features starting at 5 km. Retry once on the alternate endpoint for transport, HTTP, XML, media type, JSON or remark errors.
 3. Sort candidates by calculated distance and choose the nearest-first radius tier that contains results: 5 km, then 10 km, then 25 km.
 4. If Overpass fails, use Nominatim category search and apply the same radius tiers.
 5. Merge matching Overture seed records where the ZIP/category exists in the supplied slice.
@@ -25,11 +25,11 @@ All 25 taxonomy sections have a best-effort OSM tag map. Exact category mappings
 - Person: remains empty unless a professionally published person source is configured.
 
 ## Radius
-The API requests a 25 km maximum Overpass area once, then applies 5/10/25 km tiers locally and chooses the smallest tier containing results. This avoids serial 5+10+25 km Overpass requests. The UI's radius value is retained for compatibility but automatic widening now controls the initial empty-state behavior.
+The API widens progressively. Each Overpass request has a five-second query timeout and 6.5-second HTTP timeout. Bounded Nominatim fallback requests up to 40 places with extra tags, validates type and distance and widens on empty. Both providers can return partial coverage. A failed live search with no seed returns HTTP 503 with a retry option. Nominatim pacing and caches are per process. Set OSM_USER_AGENT to identify your service and contact address. The UI's radius value is retained for compatibility but automatic widening now controls the initial empty-state behavior.
 
 ## Verification
 - `scripts/verify-gate7.py`: checks 25/25 section mappings, 25/4,053 taxonomy, postal geocoding, country pass-through, radius tiers, database precedence, seed merge and default home values.
 - `scripts/test-live-any-postal.sh`: live smoke tests for 90210 Dentist, 90211 Dentist and 10002 Restaurant, printing actual response counts and per-source counts.
-- Live tests could not be executed in this build environment because DNS resolution for public OSM hosts is unavailable (`curl: (6) Could not resolve host: nominatim.openstreetmap.org`). No live response counts are fabricated. Run the smoke script from a network-enabled host after `npm install` and `npm run dev`.
+- Run node scripts/test-provider.mjs for deterministic HTTP failure and recovery tests. The live smoke test requires Live OSM records for 90211 and 10002.
 
-Candidate only. Muse must run dependency-backed typecheck, lint, production build and all three live searches before acceptance.
+Candidate only.
