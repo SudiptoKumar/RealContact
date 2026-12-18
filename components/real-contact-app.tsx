@@ -184,13 +184,13 @@ export default function RealContactApp({ view = "home", sectionSlug, categorySlu
     const chosen = categoryOverride ?? selectedCategory;
     const useRadius = radiusOverride ?? radius;
     const cleanZip = zip.trim();
-    if (!/^\d{5}$/.test(cleanZip)) {
-      setRecords([]); setResultMeta(null); setEmptyReason("Enter a valid five-digit ZIP code."); setScreen("empty"); return;
+    if (!cleanZip || cleanZip.length > 16) {
+      setRecords([]); setResultMeta(null); setEmptyReason("Enter a valid postal code."); setScreen("empty"); return;
     }
-    const location = contactProvider.resolveZip(cleanZip, country);
+    const location = await contactProvider.resolveZip(cleanZip, country);
     if (!location) {
       setRecords([]); setResultMeta(null);
-      setEmptyReason(country === "US" ? "Real contact data is currently available only for ZIPs 90210, 10001 and 60601." : "Real contact lookup currently supports US ZIP codes only.");
+      setEmptyReason(`Postal code ${cleanZip} could not be resolved in ${country}. Check the code and country, then retry.`);
       setScreen("empty"); return;
     }
     setLastLocation({ latitude: location.latitude, longitude: location.longitude });

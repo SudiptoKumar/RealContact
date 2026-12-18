@@ -1,0 +1,108 @@
+$ python3 scripts/verify-gate7.py
+EXIT 0
+taxonomy=25_sections/4053_categories PASS
+section_OSM_tag_mappings=25/25 PASS
+any_postal_code=server_side_Nominatim_geocode PASS
+postal_geocode_cache=24h PASS
+country_selector_passed_through=PASS
+fixture_only_ZIP_gate=REMOVED
+category_tag_mapping=exact_then_section_then_slug_best_effort PASS
+radius_expansion=5_to_10_to_25km PASS
+single_25km_Overpass_fetch_then_nearest_radius_selection=PASS
+Neon_database_first_with_live_fallback_when_empty=PASS
+Overture_seed_merge_where_available=PASS
+default_home=90210_Dentist_PASS
+collector=country_aware_PASS
+
+$ python3 scripts/verify-gate6.py
+EXIT 0
+neon_driver=server_only PASS
+contacts_schema=all_required_fields_plus_distance_km PASS
+indexes=country_zip_category_and_section PASS
+dedupe=unique_key_constraint_and_upsert PASS
+suppression_table_and_read_exclusion=PASS
+database_first_website_reads=PASS
+missing_DATABASE_URL=labelled_overture_seed_fallback PASS
+collector=token_protected_live_merge_upsert PASS
+suppression_endpoint=token_protected PASS
+secrets=DATABASE_URL_env_only_no_public_prefix PASS
+taxonomy_and_gate5_source=preserved
+
+$ python3 scripts/verify-gate5.py
+EXIT 0
+overture_base_records=2400 PASS
+taxonomy=25_sections/4053_categories PASS
+OSM_tags=dentist,restaurant,attorney,beauty-salon PASS
+generic_section_tag_mappings=present PASS
+overpass=multi-endpoint POST PASS
+nominatim=fallback_with_rate_spacing PASS
+timeouts=AbortController PASS
+cache=120s PASS
+rate_limit=12/minute_per_instance_ip_bucket PASS
+merge=live_plus_overture_nearest_first PASS
+source_and_checked_time=per_record PASS
+consumer_free_mail_filter=PASS
+person_mode=no_fake_records=PASS
+all_contact_fields_and_csv=PASS
+strict_CSP_middleware=preserved
+live_external_response=NOT_RUN_NETWORK_DNS_UNAVAILABLE
+
+$ python3 scripts/verify-taxonomy.py
+EXIT 0
+sections=25
+categories=4053
+mapping_tiers={child:99, exact:711, fuzzy:83, manual:62, parent:987, section:2111}
+unique_gcid=4053/4053
+deterministic_seed=PASS
+routes=section,category
+postal_geocoder=country-aware Nominatim; fixture-only restriction removed
+
+$ python3 scripts/audit-gate2.py
+EXIT 0
+taxonomy=25_sections/4053_categories PASS
+mapping_tiers=6 explicit tiers PASS
+provider_interface=single PASS
+client_taxonomy_bundle_exclusion=PASS
+section_icon_coverage=25/25 PASS
+brand_heading_link_style=plain PASS
+zip_fixture_resolution=90210,10001,60601 PASS
+nearest_first_radius_filter=PASS
+csp_no_unsafe_inline_and_security_headers=PASS
+hours_rating_fields=ABSENT
+sample_data_disclosure=PASS
+
+$ python3 scripts/verify-gate3.py
+EXIT 0
+section_icons=25_unique_lucide_symbols
+all_section_icon_geometry=22px_stroke_1.9_centered
+scrollbars=hidden_chrome_native_scroll_preserved
+sections=25
+categories=4053
+home_section_tiles=16_exact_counts
+all_sections_short_labels=25/25_exact
+section_page_heading=official_full_name
+key_icons=Legal_Scale,Fitness_Dumbbell,Repair_Wrench
+home_category_chips=Dentist_772103,Restaurant_1745821,Attorney_560381,Salon_1248506
+mapping_tiers={child:99, exact:711, fuzzy:83, manual:62, parent:987, section:2111}
+routes=/,/sections,/section/[slug],/category/[slug]
+provider=single_interface_live_business_API_person_empty_unless_published
+copy_call_download=present
+strict_csp_no_unsafe_inline=PASS
+logo_svg=PASS
+design_tokens_no_gradients=PASS
+
+$ bash -n scripts/test-live-any-postal.sh
+EXIT 0
+
+
+$ TypeScript syntax transpilation
+EXIT 0
+app/api/contacts/route.ts syntax_diagnostics=0
+app/api/postal/resolve/route.ts syntax_diagnostics=0
+app/api/collector/refresh/route.ts syntax_diagnostics=0
+lib/contact-provider.ts syntax_diagnostics=0
+components/real-contact-app.tsx syntax_diagnostics=0
+
+$ live OSM/Nominatim requests
+NOT VERIFIED
+DNS lookup failed for nominatim.openstreetmap.org and overpass-api.de.

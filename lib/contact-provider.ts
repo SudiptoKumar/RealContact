@@ -1,7 +1,7 @@
 import type { TaxonomyCategory } from "./taxonomy-types";
 
 export type ContactKind = "Business" | "Person";
-export type ZipLocation = { zip: string; city: string; state: string; latitude: number; longitude: number; country: "US" };
+export type ZipLocation = { zip: string; city: string; state: string; latitude: number; longitude: number; country: string };
 export type Contact = {
   id: string; name: string; category: string; businessType?: string; subtitle: string; phone: string; email: string;
   website: string; address: string; source: string; lastChecked: string;
@@ -18,21 +18,8 @@ export type SearchResult = {
 };
 
 export interface ContactDataProvider {
-  resolveZip(zip: string, country: string): ZipLocation | null;
+  resolveZip(zip: string, country: string): Promise<ZipLocation | null>;
   search(request: SearchRequest): Promise<SearchResult>;
-}
-
-const ZIP_FIXTURES: Record<string, ZipLocation> = {
-  "90210": { zip: "90210", city: "Beverly Hills", state: "CA", latitude: 34.0901, longitude: -118.4065, country: "US" },
-  "10001": { zip: "10001", city: "New York", state: "NY", latitude: 40.7506, longitude: -73.9972, country: "US" },
-  "60601": { zip: "60601", city: "Chicago", state: "IL", latitude: 41.8864, longitude: -87.6231, country: "US" },
-};
-
-function distanceMiles(aLat: number, aLon: number, bLat: number, bLon: number) {
-  const radians = (degrees: number) => degrees * Math.PI / 180;
-  const dLat = radians(bLat - aLat), dLon = radians(bLon - aLon);
-  const value = Math.sin(dLat / 2) ** 2 + Math.cos(radians(aLat)) * Math.cos(radians(bLat)) * Math.sin(dLon / 2) ** 2;
-  return 3958.8 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
 }
 
 function mappingPresentation(category: TaxonomyCategory) {
@@ -45,14 +32,16 @@ function mappingPresentation(category: TaxonomyCategory) {
 
 /** One client-facing provider. Business records are fetched from the server-only Overture data route. */
 export const contactProvider: ContactDataProvider = {
-  resolveZip(zip, country) {
-    if (country !== "US") return null;
-    return ZIP_FIXTURES[zip] ?? null;
+  async resolveZip(zip, country) {
+    const response = await fetch(`/api/postal/resolve?${new URLSearchParams({zip,country})}`, {cache:"no-store"});
+    if (!response.ok) return null;
+    return await response.json() as ZipLocation;
   },
   async search(request) {
     const mapping = mappingPresentation(request.category);
     const params = new URLSearchParams({
       zip: request.zip.zip,
+      country: request.zip.country,
       category: request.category.slug,
       radiusMiles: String(request.radiusMiles),
       kind: request.kind,

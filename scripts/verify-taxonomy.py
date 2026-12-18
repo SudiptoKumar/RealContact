@@ -22,8 +22,8 @@ assert data["mappingTierCounts"] == {"child":99,"exact":711,"fuzzy":83,"manual":
 for route in ["app/section/[slug]/page.tsx","app/category/[slug]/page.tsx"]:
     assert (root/route).is_file()
 source=(root/"lib/contact-provider.ts").read_text()
-for zip_code in ['"90210"','"10001"','"60601"']:
-    assert zip_code in source
+assert "postal/resolve" in source
+assert "postalcode:zip" in (root/"app/api/postal/resolve/route.ts").read_text()
 assert "contactProvider" in source and "resolveZip" in source
 print("sections=25")
 print("categories=4053")
@@ -31,4 +31,4 @@ print("mapping_tiers={child:99, exact:711, fuzzy:83, manual:62, parent:987, sect
 print("unique_gcid=4053/4053")
 print("deterministic_seed=PASS")
 print("routes=section,category")
-print("zip_fixtures=90210,10001,60601")
+print("postal_geocoder=country-aware Nominatim; fixture-only restriction removed")

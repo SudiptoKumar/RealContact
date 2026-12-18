@@ -14,7 +14,8 @@
     "verify:gate3": "python3 scripts/verify-gate3.py",
     "db:migrate": "node scripts/run-migrations.mjs",
     "collector:refresh": "node scripts/collector-refresh.mjs",
-    "verify:gate6": "python3 scripts/verify-gate6.py"
+    "verify:gate6": "python3 scripts/verify-gate6.py",
+    "verify:gate7": "python3 scripts/verify-gate7.py"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

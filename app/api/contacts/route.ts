@@ -19,10 +19,13 @@ type ContactRow = {
   confidence?: number; sample: false;
 };
 
-const ZIP_CENTERS: Record<string, { city: string; state: string; lat: number; lon: number }> = {
-  "90210": { city: "Beverly Hills", state: "CA", lat: 34.0901, lon: -118.4065 },
-  "10001": { city: "New York", state: "NY", lat: 40.7506, lon: -73.9972 },
-  "60601": { city: "Chicago", state: "IL", lat: 41.8864, lon: -87.6231 },
+type ZipCenter = { city: string; state: string; country: string; lat: number; lon: number };
+const ZIP_CACHE = new Map<string,{expires:number; value:ZipCenter}>();
+const ZIP_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const COUNTRY_CODES: Record<string,string> = {
+  US:"us", CA:"ca", GB:"gb", UK:"gb", AU:"au", IN:"in", BD:"bd", ID:"id",
+  DE:"de", FR:"fr", SG:"sg", MY:"my", PH:"ph", PK:"pk", NL:"nl", NZ:"nz",
+  IE:"ie", IT:"it", ES:"es", BR:"br", MX:"mx", ZA:"za", JP:"jp", KR:"kr",
 };
 const LABELS: Record<string,string> = {
   dentist:"Dentist", restaurant:"Restaurant", attorney:"Attorney", "beauty-salon":"Beauty salon",
@@ -46,29 +49,31 @@ const OSM_MAP: Record<string, Array<[string,string]>> = {
   dentist_surgery:[["amenity","dentist"]],
 };
 const SECTION_TAGS: Record<string, Array<[string,string]>> = {
+  "automotive":[["shop","car_repair"],["amenity","fuel"],["shop","car"]],
   "health-medical":[["amenity","clinic"],["amenity","hospital"],["amenity","doctors"],["amenity","dentist"]],
   "food-drink":[["amenity","restaurant"],["amenity","cafe"],["amenity","fast_food"],["shop","bakery"]],
   "beauty-personal-care":[["shop","beauty"],["shop","hairdresser"]],
   "legal-professional-services":[["office","lawyer"],["office","legal"]],
   "education-training":[["amenity","school"],["amenity","university"],["amenity","college"]],
-  automotive:[["shop","car_repair"],["amenity","fuel"],["shop","car"]],
   "travel-hotels-tourism":[["tourism","hotel"],["tourism","guest_house"],["shop","travel_agency"]],
   "retail-shops":[["shop","supermarket"],["shop","convenience"],["shop","clothes"]],
   "sports-fitness-recreation":[["leisure","fitness_centre"],["leisure","sports_centre"]],
   "financial-insurance":[["amenity","bank"],["office","insurance"]],
   "veterinary-pets-animals":[["amenity","veterinary"],["shop","pet"]],
-  "government-public-services":[["office","government"],["amenity","townhall"],["amenity","courthouse"],["amenity","police"],["amenity","fire_station"],["amenity","post_office"]],
-  "nonprofits-associations-community":[["office","ngo"],["amenity","community_centre"],["office","association"]],
-  "places-landmarks":[["tourism","attraction"],["historic","monument"],["tourism","viewpoint"]],
-  "religious-spiritual":[["amenity","place_of_worship"]],
-  "construction-trades":[["office","construction_company"],["craft","carpenter"],["craft","electrician"],["craft","plumber"]],
-  "manufacturing-industrial":[["man_made","works"],["industrial","factory"]],
-  "transport-logistics":[["amenity","bus_station"],["amenity","taxi"],["office","logistics"],["amenity","ferry_terminal"]],
-  "utilities-energy":[["amenity","charging_station"],["office","energy_supplier"],["power","substation"]],
-  "agriculture-farming-natural-resources":[["shop","farm"],["landuse","farmyard"]],
-  "arts-culture-entertainment":[["amenity","theatre"],["amenity","cinema"],["amenity","arts_centre"],["tourism","museum"]],
-  "wholesale-supply":[["shop","wholesale"]],
+  "real-estate-property":[["office","estate_agent"],["office","property_management"]],
   "home-garden-services":[["shop","garden_centre"],["craft","gardener"]],
+  "wholesale-supply":[["shop","wholesale"]],
+  "technology-telecom":[["shop","computer"],["shop","mobile_phone"],["office","it"],["office","telecommunication"]],
+  "manufacturing-industrial":[["man_made","works"],["industrial","factory"]],
+  "agriculture-farming-natural-resources":[["shop","farm"],["landuse","farmyard"]],
+  "utilities-energy":[["amenity","charging_station"],["office","energy_supplier"],["power","substation"]],
+  "transport-logistics":[["amenity","bus_station"],["amenity","taxi"],["office","logistics"],["amenity","ferry_terminal"]],
+  "arts-culture-entertainment":[["amenity","theatre"],["amenity","cinema"],["amenity","arts_centre"],["tourism","museum"]],
+  "religious-spiritual":[["amenity","place_of_worship"]],
+  "nonprofits-associations-community":[["office","ngo"],["amenity","community_centre"],["office","association"]],
+  "government-public-services":[["office","government"],["amenity","townhall"],["amenity","courthouse"],["amenity","police"],["amenity","fire_station"],["amenity","post_office"]],
+  "places-landmarks":[["tourism","attraction"],["historic","monument"],["tourism","viewpoint"]],
+  "construction-trades":[["office","construction_company"],["craft","carpenter"],["craft","electrician"],["craft","plumber"]],
 };
 const cache = new Map<string,{ expires:number; records:ContactRow[]; source:"Live OSM"|"Overture snapshot"; checked:string; liveStatus:string }>();
 const rate = new Map<string,{ start:number; count:number }>();
@@ -76,7 +81,6 @@ let lastNominatimRequest = 0;
 const CACHE_TTL_MS = 120_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 12;
-const MAX_RADIUS_METERS = 50_000;
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
@@ -88,7 +92,44 @@ function distanceKm(a:Point,b:Point) {
   return 6371*2*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));
 }
 function categoryTags(slug:string,sectionSlug:string):Array<[string,string]> {
-  return OSM_MAP[slug] ?? SECTION_TAGS[sectionSlug] ?? [];
+  const exact=OSM_MAP[slug];
+  if (exact?.length) return exact;
+  // Legacy slug outside the 25-section taxonomy.
+  if (sectionSlug==="repair-maintenance") return [["shop","repair"],["craft","electronics_repair"],["craft","shoemaker"],["craft","key_cutter"]];
+  const section=SECTION_TAGS[sectionSlug];
+  if (section?.length) return section;
+  const normalized=slug.toLowerCase();
+  const inferred:Array<[string,string]>=[];
+  if (/dent|orthodont|dental/.test(normalized)) inferred.push(["amenity","dentist"]);
+  if (/restaurant|food|dining/.test(normalized)) inferred.push(["amenity","restaurant"],["amenity","fast_food"]);
+  if (/law|attorney|legal/.test(normalized)) inferred.push(["office","lawyer"]);
+  if (/salon|beauty|hair|barber/.test(normalized)) inferred.push(["shop","beauty"],["shop","hairdresser"]);
+  if (/doctor|medical|clinic/.test(normalized)) inferred.push(["amenity","doctors"],["amenity","clinic"]);
+  if (/school|education|college|university/.test(normalized)) inferred.push(["amenity","school"],["amenity","college"]);
+  if (/hotel|lodging|travel/.test(normalized)) inferred.push(["tourism","hotel"],["tourism","guest_house"]);
+  if (/car|auto|vehicle/.test(normalized)) inferred.push(["shop","car_repair"],["shop","car"]);
+  return inferred;
+}
+async function resolvePostalCode(zip:string,country:string):Promise<ZipCenter|null> {
+  const code=COUNTRY_CODES[country.toUpperCase()];
+  if (!code || !zip.trim()) return null;
+  const key=`${country.toUpperCase()}:${zip.trim().toLowerCase()}`, now=Date.now(), cached=ZIP_CACHE.get(key);
+  if (cached && cached.expires>now) return cached.value;
+  const url=`https://nominatim.openstreetmap.org/search?${new URLSearchParams({
+    postalcode:zip.trim(),countrycodes:code,format:"jsonv2",addressdetails:"1",limit:"1"
+  })}`;
+  const response=await fetchTimed(url,{headers:{"Accept":"application/json","User-Agent":"RealContact/0.5 (postal-code geocoder)"}},10_000);
+  if (!response.ok) throw new Error(`Postal geocoding unavailable (HTTP ${response.status}).`);
+  const rows=await response.json() as Array<{lat:string;lon:string;display_name?:string;address?:Record<string,string>}>;
+  const firstRow=rows[0];
+  if (!firstRow) return null;
+  const a=firstRow.address??{};
+  const value:ZipCenter={lat:Number(firstRow.lat),lon:Number(firstRow.lon),country:country.toUpperCase(),
+    city:a.city??a.town??a.village??a.municipality??a.county??"",state:a.state??a.state_district??"",
+  };
+  if (!Number.isFinite(value.lat)||!Number.isFinite(value.lon)) return null;
+  ZIP_CACHE.set(key,{expires:now+ZIP_CACHE_TTL_MS,value});
+  return value;
 }
 function elementPoint(el:OSMElement):Point|undefined {
   if (el.lat!==undefined && el.lon!==undefined) return {lat:el.lat,lon:el.lon};
@@ -171,15 +212,15 @@ async function overpass(tags:Array<[string,string]>,center:Point,radius:number):
   }
   throw lastError instanceof Error?lastError:new Error("Overpass unavailable");
 }
-async function nominatimFallback(tags:Array<[string,string]>,zip:string):Promise<OSMElement[]> {
+async function nominatimFallback(tags:Array<[string,string]>,zip:string,country:string,center:Point):Promise<OSMElement[]> {
   const tag=tags[0];
   const wait = 1000 - (Date.now() - lastNominatimRequest);
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
   lastNominatimRequest = Date.now();
   if (!tag) return [];
-  const center=ZIP_CENTERS[zip];
-  const query=`${tag[1].replaceAll("_"," ")} near ${zip}, United States`;
-  const url=`https://nominatim.openstreetmap.org/search?${new URLSearchParams({q:query,countrycodes:"us",format:"jsonv2",addressdetails:"1",extratags:"1",namedetails:"1",limit:"50"})}`;
+  const countryCode=COUNTRY_CODES[country.toUpperCase()];
+  const query=`${tag[1].replaceAll("_"," ")} near ${zip}, ${country}`;
+  const url=`https://nominatim.openstreetmap.org/search?${new URLSearchParams({q:query,countrycodes:countryCode,format:"jsonv2",addressdetails:"1",extratags:"1",namedetails:"1",limit:"50"})}`;
   const res=await fetchTimed(url,{headers:{"Accept":"application/json","User-Agent":"RealContact/0.4 (public contact directory)"}},10_000);
   if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
   const rows=await res.json() as Array<{osm_type:string;osm_id:number;lat:string;lon:string;name?:string;display_name?:string;address?:Record<string,string>;extratags?:Record<string,string>;type?:string;class?:string}>;
@@ -197,16 +238,22 @@ async function nominatimFallback(tags:Array<[string,string]>,zip:string):Promise
 
 export async function GET(request:NextRequest) {
   const params=request.nextUrl.searchParams,zip=params.get("zip")??"",slug=params.get("category")??"",sectionSlug=params.get("section")??"";
+  const country=(params.get("country")??"US").toUpperCase();
   const radiusMiles=Number(params.get("radiusMiles")??"5"),kind=params.get("kind")??"Business";
-  if (!/^\d{5}$/.test(zip)||!ZIP_CENTERS[zip]||!Number.isFinite(radiusMiles)||radiusMiles<1||radiusMiles>50)
-    return NextResponse.json({error:"Unsupported ZIP or radius."},{status:400});
+  if (!zip.trim()||zip.length>16||!Number.isFinite(radiusMiles)||radiusMiles<1||radiusMiles>50||!COUNTRY_CODES[country])
+    return NextResponse.json({error:"Provide a valid postal code, supported country and radius."},{status:400});
+  let postal:ZipCenter|null;
+  try { postal=await resolvePostalCode(zip,country); }
+  catch { return NextResponse.json({error:"Postal-code lookup is temporarily unavailable. Please retry."},{status:503}); }
+  if (!postal) return NextResponse.json({records:[],liveStatus:"Postal code not found",emptyReason:`${zip} could not be resolved in ${country}. Check the postal code and country.`,checkedAt:new Date().toISOString()},{status:200});
   if (kind==="Person") return NextResponse.json({records:[],liveStatus:"No professional person-data source configured",emptyReason:"No professionally published person records are available for this search. No sample or private-person records are used.",checkedAt:new Date().toISOString()});
   const refresh=params.get("refresh")==="1";
+  const center={lat:postal.lat,lon:postal.lon};
   if (databaseConfigured() && !refresh) {
-    const rows=await readContacts({country:"US",zip,category:slug,section:sectionSlug});
+    const rows=await readContacts({country,zip,category:slug,section:sectionSlug});
     const records=rows.map((row) => {
       const lat=row.lat===null?null:Number(row.lat), lon=row.lon===null?null:Number(row.lon);
-      const dist=lat!==null&&lon!==null?distanceKm({lat:ZIP_CENTERS[zip].lat,lon:ZIP_CENTERS[zip].lon},{lat,lon}):Number(row.distance_km??0);
+      const dist=lat!==null&&lon!==null?distanceKm(center,{lat,lon}):Number(row.distance_km??0);
       return {
         id:String(row.id),name:String(row.name),category:String(row.category),businessType:String(row.category),
         subtitle:String(row.city??""),phone:String(row.phone||"Not provided"),email:String(row.email||"Not provided"),
@@ -215,53 +262,58 @@ export async function GET(request:NextRequest) {
         distanceKm:dist,lat,lon,confidence:Number(row.confidence),sample:false as const,
       };
     }).filter((row)=>row.distanceKm<=Math.min(radiusMiles*1.609344,50));
-    return NextResponse.json({
+    if (records.length) return NextResponse.json({
       records,liveStatus:"Neon Postgres · database read",checkedAt:new Date().toISOString(),
       coverageNote:"Results read from Neon Postgres. Collector updates are visible without redeploying the website.",
-      emptyReason:records.length?undefined:"No matching contacts are stored in the database yet. Run the collector or wait for its next refresh.",
     },{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
   }
-  if (!databaseConfigured() && !refresh) {
-    const center={lat:ZIP_CENTERS[zip].lat,lon:ZIP_CENTERS[zip].lon};
-    const radiusKm=Math.min(radiusMiles*1.609344,8);
-    const rows=overtureRows(zip,slug,center,radiusKm,new Date().toISOString()).map((row)=>({...row,source:"Overture seed fallback",lastChecked:"2026-12-16 · static seed snapshot"}));
-    return NextResponse.json({records:rows,liveStatus:"DATABASE_URL missing · static seed fallback",checkedAt:new Date().toISOString(),
-      coverageNote:"DATABASE_URL is not configured. These records come from the bundled Overture seed snapshot, not a live database.",
-      emptyReason:rows.length?undefined:"No seed records exist for this ZIP/category/radius."},
-      {headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
-  }
-  const center={lat:ZIP_CENTERS[zip].lat,lon:ZIP_CENTERS[zip].lon},label=LABELS[slug]??(slug||"Business");
-  const tags=categoryTags(slug,sectionSlug),radiusMeters=Math.min(radiusMiles*1609.344,MAX_RADIUS_METERS),radiusKm=radiusMeters/1000;
+  const label=LABELS[slug]??(slug||"Business");
+  const tags=categoryTags(slug,sectionSlug);
+  const maxRadiusMeters=25_000;
   const checked=new Date().toISOString(),clientIp=request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()??"unknown";
   const now=Date.now(),state=rate.get(clientIp)??{start:now,count:0};
   if(now-state.start>RATE_WINDOW_MS){state.start=now;state.count=0;}
   state.count++;rate.set(clientIp,state);
   if(state.count>RATE_LIMIT)return NextResponse.json({error:"Search rate limit reached. Try again in one minute."},{status:429,headers:{"Retry-After":"60"}});
-  const cacheKey=`${zip}:${slug}:${sectionSlug}:${radiusMeters}:${kind}`;
+  const cacheKey=`${country}:${zip}:${slug}:${sectionSlug}:${maxRadiusMeters}:${kind}`;
   const hit=cache.get(cacheKey);
   if(hit&&hit.expires>now)return NextResponse.json({records:hit.records,liveStatus:hit.liveStatus,checkedAt:hit.checked,cached:true});
-  const base=overtureRows(zip,slug,center,Math.min(radiusKm,8),checked);
-  let live:ContactRow[]=[],liveStatus="Live OSM unavailable";
+  const base=overtureRows(zip,slug,center,8,checked).map((row)=>({...row,source:"Overture seed fallback",lastChecked:"2026-12-16 · static seed snapshot"}));
+  let live:ContactRow[]=[],liveStatus="Live OSM unavailable",searchedRadiusKm=0,liveError="";
   if(tags.length){
-    try{
-      const elements=await overpass(tags,center,radiusMeters);
-      live=elements.flatMap(el=>{const point=elementPoint(el);if(!point)return[];const row=fromOSM(el,point,center,label,checked);return row?[row]:[];});
-      liveStatus=`Live OSM · ${live.length} mapped records`;
-    }catch{
-      try{
-        const elements=await nominatimFallback(tags,zip);
-        live=elements.flatMap(el=>{const point=elementPoint(el);if(!point)return[];const row=fromOSM(el,point,center,label,checked);return row?[row]:[];});
-        liveStatus=`Nominatim fallback · ${live.length} mapped records`;
-      }catch{liveStatus="Live sources unavailable · Overture fallback";}
+    searchedRadiusKm=25;
+    try {
+      const elements=await overpass(tags,center,25_000);
+      const candidates=elements.flatMap(el=>{const point=elementPoint(el);if(!point)return[];const row=fromOSM(el,point,center,label,checked);return row?[row]:[];})
+        .sort((a,b)=>a.distanceKm-b.distanceKm);
+      for (const radiusKm of [5,10,25]) {
+        live=candidates.filter((row)=>row.distanceKm<=radiusKm);
+        searchedRadiusKm=radiusKm;
+        if (live.length) break;
+      }
+      liveStatus=`Live OSM · ${live.length} mapped records · ${searchedRadiusKm} km`;
+    } catch(error) {
+      liveError=error instanceof Error?error.message:"Live OSM unavailable";
+      try {
+        const elements=await nominatimFallback(tags,zip,country,center);
+        const candidates=elements.flatMap(el=>{const point=elementPoint(el);if(!point)return[];const row=fromOSM(el,point,center,label,checked);return row?[row]:[];})
+          .sort((a,b)=>a.distanceKm-b.distanceKm);
+        for (const radiusKm of [5,10,25]) {
+          live=candidates.filter((row)=>row.distanceKm<=radiusKm);
+          searchedRadiusKm=radiusKm;
+          if (live.length) break;
+        }
+        liveStatus=`Nominatim fallback · ${live.length} mapped records · ${searchedRadiusKm} km`;
+      } catch { liveStatus="Live sources unavailable · Overture fallback"; }
     }
-  }else liveStatus="No OSM category mapping · Overture fallback";
+  } else liveStatus="No OSM tag mapping for this category · Overture fallback";
   const sourceRows=live.length?merge(live,base):base;
   const records=sourceRows.map(r=>({...r,source:r.source,lastChecked:r.source==="Live OSM"?checked:r.lastChecked}));
   const source=live.length?"Live OSM":"Overture snapshot";
   cache.set(cacheKey,{expires:now+CACHE_TTL_MS,records,source,checked,liveStatus});
   return NextResponse.json({
     records,liveStatus,checkedAt:checked,cached:false,
-    coverageNote:live.length?`${live.length} live OSM records retrieved; merged with available Overture snapshot rows.`:`Live lookup did not return records. ${base.length} Overture snapshot records are shown where available.`,
-    emptyReason:records.length?undefined:"No live OSM or Overture records are available for this ZIP/category/radius.",
+    coverageNote:live.length?`${live.length} live OSM records retrieved within ${searchedRadiusKm} km; merged with available Overture seed rows.`:(!databaseConfigured()?"DATABASE_URL missing · Overture seed fallback only. ":"")+`Live lookup returned no matching records after widening to ${searchedRadiusKm} km. ${base.length} Overture seed rows are available.`,
+    emptyReason:records.length?undefined:(tags.length?`No matching OSM or Overture records found within 25 km of ${zip}, ${country}. ${liveError?`Live provider detail: ${liveError}`:"The live query completed without matching places."}`:`No OSM mapping is available for this category and no Overture seed rows match ${zip}.`),
   },{headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }

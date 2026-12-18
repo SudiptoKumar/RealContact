@@ -52,3 +52,11 @@ Added a server-only Overture Places snapshot and a single provider path through 
 
 ## Gate 5
 Added live Overpass + Nominatim fallback, nearest-first live/snapshot merge, per-row provenance and checked time, no sample Person records, 120-second in-process cache, 12/minute in-process rate limit, and a live smoke test script. Live external response count remains unverified because DNS is unavailable in the build environment. See `GATE5-LIVE-OSM.md`.
+
+
+## Gate 7 — any postal code and radius widening
+Removed fixture-only ZIP resolution. Added server-side country-aware Nominatim postal geocoding, 24-hour cache, all-section OSM mappings, 25 km maximum Overpass query with nearest-first 5/10/25 km selection, database-first when populated and live fallback when DB has no rows. Added live smoke tests for 90210 Dentist, 90211 Dentist and 10002 Restaurant. External live counts remain unverified in the DNS-restricted build environment.
+
+
+## Gate 7 — arbitrary postal-code coverage
+Removed the hard-coded ZIP fixture gate. Added country-aware Nominatim postal geocoding, 24-hour server cache, all 25 section tag mappings, a single 25km Overpass query with nearest-first 5/10/25km widening, DB-first when Neon has matching rows and live fallback when it does not. Added smoke tests for 90210 Dentist, 90211 Dentist and 10002 Restaurant. Live response counts remain unverified because public OSM host DNS resolution failed in the build environment; see `evidence/LIVE-POSTAL-TEST-EVIDENCE.md`.

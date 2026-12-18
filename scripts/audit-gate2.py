@@ -13,7 +13,7 @@ assert 'taxonomy.generated.json' not in ui and '@/lib/data' not in ui
 icon_block=ui.split("const SECTION_ICONS: Record<string, typeof Utensils> = {",1)[1].split("};",1)[0]
 assert len([line for line in icon_block.splitlines() if ":" in line]) == 25
 assert 'text-decoration: none' in (root/'app/globals.css').read_text()
-assert all(code in provider for code in ['"90210"','"10001"','"60601"'])
+assert "postal/resolve" in provider and "postalcode:zip" in (root/'app/api/postal/resolve/route.ts').read_text()
 assert all(label in provider for label in ['Mapping held for review','Broader category match','Section-level broader results','Manual mapping','Exact category match'])
 assert 'distanceKm' in route and '.sort(' in route and '.filter(' in route
 assert '/section/[slug]' in (root/'README.md').read_text() and '/category/[slug]' in (root/'README.md').read_text()

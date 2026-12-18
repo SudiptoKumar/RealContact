@@ -12,20 +12,20 @@ export async function POST(request:NextRequest) {
   const auth=request.headers.get("authorization");
   if (auth !== `Bearer ${secret}`) return NextResponse.json({error:"Unauthorized."},{status:401});
 
-  const body=await request.json().catch(()=>null) as null|{zip?:string;category?:string;section?:string;radiusMiles?:number};
-  const zip=body?.zip??"",category=body?.category??"",section=body?.section??"";
+  const body=await request.json().catch(()=>null) as null|{zip?:string;country?:string;category?:string;section?:string;radiusMiles?:number};
+  const zip=body?.zip??"",country=(body?.country??"US").toUpperCase(),category=body?.category??"",section=body?.section??"";
   const radiusMiles=Number(body?.radiusMiles??5);
-  if (!/^\d{5}$/.test(zip)||!category||!section||!Number.isFinite(radiusMiles)||radiusMiles<1||radiusMiles>50)
+  if (!zip||zip.length>16||!category||!section||!Number.isFinite(radiusMiles)||radiusMiles<1||radiusMiles>50)
     return NextResponse.json({error:"Provide valid zip, category, section and radiusMiles (1–50)."}, {status:400});
 
-  const url=new URL(`/api/contacts?${new URLSearchParams({zip,category,section,radiusMiles:String(radiusMiles),kind:"Business",refresh:"1"})}`,request.nextUrl.origin);
+  const url=new URL(`/api/contacts?${new URLSearchParams({zip,country,category,section,radiusMiles:String(radiusMiles),kind:"Business",refresh:"1"})}`,request.nextUrl.origin);
   const result=await searchContacts(new NextRequest(url,{headers:request.headers}));
   if (!result.ok) return NextResponse.json({error:"Live collector query failed."},{status:502});
   const payload=await result.json() as {records?:Array<Record<string,unknown>>;liveStatus?:string};
   const now=new Date().toISOString();
   const rows=(payload.records??[]).map((r):DatabaseContact=>({
     id:`${zip}:${category}:${String(r.id)}`,name:String(r.name),category:String(r.category??category),businessType:String(r.businessType??r.category??category),
-    section,country:"US",zip,city:String(r.subtitle??""),address:String(r.address??""),
+    section,country,zip,city:String(r.subtitle??""),address:String(r.address??""),
     phone:String(r.phone??""),email:String(r.email??""),website:String(r.website??""),
     lat:r.lat===null||r.lat===undefined?null:Number(r.lat),lon:r.lon===null||r.lon===undefined?null:Number(r.lon),
     source:String(r.source??"Unknown"),

@@ -18,7 +18,7 @@ assert "UNIQUE" in schema and "contacts_country_zip_category_idx" in schema
 assert "contacts_country_zip_section_idx" in schema
 assert "DATABASE_URL" in db and "process.env.DATABASE_URL" in db
 assert "readContacts" in api and "databaseConfigured()" in api
-assert "Overture seed fallback" in api and "DATABASE_URL is not configured" in api
+assert "Overture seed fallback" in api and "DATABASE_URL missing" in api
 assert "upsertContacts" in collector and "COLLECTOR_TOKEN" in collector
 assert 'refresh:"1"' in collector or 'refresh:"1"' in collector.replace(" ","")
 assert "authorization" in collector.lower() and "Bearer" in collector
