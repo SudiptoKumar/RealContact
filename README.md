@@ -1,91 +1,150 @@
-# RealContact — Gate 3 Premium Mobile Candidate
+<div align="center">
 
-**Status: candidate only. Not deployed, not live, and not production-approved.** This package is a visual and navigation redesign on top of the Muse-audited Gate 2 Visual Corrected v2 source. Karn's phone test remains the final acceptance gate.
+<img src=".github/assets/logo.svg" alt="RealContact logo" width="128" height="128" />
 
-## Gate 3 redesign
+# RealContact
 
-- Supplied C Pin logo is installed byte-identically at `public/logo.svg`.
-- Six screen surfaces: Home, All Sections, Category List, Results, Contact Card, and Empty State. Dark mode is available from the header, including Home.
-- Home shows ZIP `90210`, country selector, Business/Person control, four real taxonomy category chips, 16 section tiles, and the 25-section / 4,053-category footer.
-- `/sections` displays all 25 sections.
-- `/section/[slug]` displays that section's taxonomy categories and source world counts.
-- `/category/[slug]` retains mapping-tier disclosure and category-specific search.
-- Results show fixture contact rows, click-to-call links, and distance computed from fixture coordinates.
-- Contact Card keeps phone/email/website/address/source/last-checked fields, one-tap copy, Copy All, and CSV download.
-- Empty state provides a radius control and Widen Search Radius action.
-- Business and Person data remain sample fixtures and are visibly labelled `SAMPLE DATA`. No live-data claim is made.
-- No hours, ratings, review counts, or invented business attributes.
+**Find real business contacts by ZIP code — organised in 25 sections and 4,053 categories.**
 
-## Exact taxonomy values
+Enter a ZIP code, pick a section or category, and get a clean contact card with phone,
+email, website and address — every field one tap to copy. No account, no clutter,
+and no invented ratings or opening hours.
 
-- 25 sections; 4,053 categories.
-- Mapping tiers: child 99, exact 711, fuzzy 83, manual 62, parent 987, section 2,111.
-- Home category chips use taxonomy values only: Dentist 772,103; Restaurant 1,745,821; Attorney 560,381; Salon (Beauty salon) 1,248,506.
-- Home section tiles use exact section counts: Food 530, Health 297, Retail 463, Auto 205, Legal 176, Beauty 68, Travel 62, Study 259, Home 91, Tech 60, Pets 56, Fitness 207, Property 63, Finance 62, Repair 148, Arts 190.
-- Counts shown beside categories are global taxonomy world counts, never local result counts.
+[![Live site](https://img.shields.io/badge/Live-realcontact--umber.vercel.app-062a5e?style=for-the-badge)](https://realcontact-umber.vercel.app)
+[![Sections](https://img.shields.io/badge/Sections-25-00a99d?style=for-the-badge)](#features)
+[![Categories](https://img.shields.io/badge/Categories-4%2C053-00a99d?style=for-the-badge)](#features)
+[![Next.js](https://img.shields.io/badge/Next.js-15-111827?style=for-the-badge&logo=nextdotjs&logoColor=white)](#tech-stack)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=for-the-badge&logo=typescript&logoColor=white)](#tech-stack)
+[![Data](https://img.shields.io/badge/Data-Overture%20%2B%20OpenStreetMap-16a34a?style=for-the-badge)](#data-sources)
 
-## Run and verify
+[**Try RealContact →**](https://realcontact-umber.vercel.app) · [All sections](https://realcontact-umber.vercel.app/sections)
+
+</div>
+
+---
+
+## Screenshots
+
+<div align="center">
+
+| Desktop | Phone |
+| :---: | :---: |
+| <img src=".github/assets/screenshot-desktop.png" alt="RealContact home on desktop with ZIP search, Business and Person switch, and section tiles" width="640" /> | <img src=".github/assets/screenshot-phone.png" alt="RealContact home on a phone with ZIP 90210 and category counts" width="220" /> |
+
+</div>
+
+## Why RealContact?
+
+Most directories bury the phone number under ads, fake star ratings and five taps of
+navigation. RealContact does the opposite:
+
+- **ZIP first** — the search starts from the place, like a contact book for an area.
+- **Everything organised** — 25 sections, 4,053 categories, exact category counts shown.
+- **One-tap copy** — phone, email, website, address, or Copy All; CSV download included.
+- **Honest data** — no invented hours, ratings or review counts. Sample data is labelled
+  `SAMPLE DATA`, and broader category matches are never presented as exact.
+- **Clean premium interface** — compact, icon-based, light and dark mode, Lucide icons only.
+
+## Features
+
+| Area | What you get |
+| --- | --- |
+| **ZIP search** | Enter a ZIP code, choose the country, search Business or Person contacts |
+| **Sections** | 25 sections with short labels and exact category counts — Food, Health, Retail, Legal, Tech and more |
+| **Categories** | 4,053 categories with exact world counts from the source taxonomy file |
+| **Results** | Contact rows with click-to-call links and distance from the searched ZIP |
+| **Contact card** | Phone, email, website, address, source and last-checked fields |
+| **Copy and download** | One-tap copy on every field, Copy All, and CSV download |
+| **Radius control** | Empty results offer a radius control and a Widen Search Radius action |
+| **Dark mode** | Full light and dark themes from the header, including the home screen |
+| **Live data merge** | Business lookups merge live OpenStreetMap results with the Overture Places snapshot |
+| **Instant updates** | With Neon Postgres configured, database changes appear on the next search — no redeploy |
+
+## How it works
+
+1. **Enter a ZIP code** on the home screen and pick Business or Person.
+2. **Choose a section or category** — for example Dentist, Restaurant, Attorney or Salon.
+3. **Open a contact card** and tap to call, copy a field, copy everything, or download CSV.
+
+Behind the scenes, the category you pick is mapped to open place data. Business results
+come from a Neon Postgres database when configured, merged with live OpenStreetMap
+lookups and an Overture Places snapshot. Person search stays empty until a professionally
+published person-data source is configured — no synthetic person records are used.
+
+## Data sources
+
+| Source | Used for |
+| --- | --- |
+| **Overture Places** | Business seed dataset and category mapping |
+| **OpenStreetMap** | Live business lookups through public Overpass endpoints, Nominatim as fallback |
+| **Neon Postgres** | Stored contacts, dedupe, suppression list and instant updates |
+| **Category taxonomy** | 25 sections and 4,053 categories with exact world counts |
+
+Mapping honesty is built in: exact, parent, child, fuzzy and section-fallback matches are
+labelled by tier, so a broader result is never shown as an exact category match.
+
+## Privacy and safety
+
+- Only publicly published business and professional contact information is shown.
+- No personal free-mail harvesting, no bulk scraping of search engines or map services.
+- A suppression list lets the operator remove a contact from all future results.
+- Server secrets stay server-only and are never exposed to the browser.
+- Strict Content Security Policy and security headers; no remote fonts or trackers in the UI.
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Framework | Next.js 15, React 19 |
+| Language | TypeScript (strict) |
+| Icons | Lucide React |
+| Database | Neon Postgres (serverless driver) |
+| Data | Overture Places, OpenStreetMap |
+| Hosting | Vercel |
+
+## Run locally
 
 ```bash
 npm install
+npm run dev
+```
+
+Verify the project:
+
+```bash
 npm run taxonomy:verify
-npm run audit
-npm run verify:gate3
 npm run typecheck
 npm run lint
 npm run build
-npm run start
 ```
 
-The authoring environment could not install packages from the npm registry or its local cache. Therefore, the dependency-backed typecheck, ESLint, Next.js build, and real-app screenshot capture could not be completed here. Exact command exit codes are in `evidence/VERIFY-GATE3.md`. A separate strict source check with temporary framework declarations and a TypeScript syntax transpilation both passed, but they are not substitutes for a real dependency-backed build.
+For the database-backed mode, create a Neon project, run the migration in
+`db/migrations/`, and set the server environment variables listed in `.env.example`
+in your hosting provider — never commit real values. Without a database, the app
+serves the bundled Overture seed and labels it as a fallback.
 
-## Security and design
+## Project structure
 
-- Existing nonce-based strict CSP and security headers retained; production CSP contains no `unsafe-inline`.
-- No inline style attributes, external font imports, remote assets, gradients, glass effects, blobs, or emoji UI.
-- Lucide React line icons only; 25 section-specific icons.
-- CSS palette is expressed through design tokens; interactive controls have at least 44px target dimensions; blue tap highlight is disabled.
-- Home only receives the four featured category objects; full taxonomy remains server-side and section routes pass only their own category data to the client.
+```text
+app/          Pages and API routes (home, sections, category, contact search)
+components/   RealContact interface components
+lib/          Taxonomy, contact provider and database access
+data/         Category taxonomy source, mapping and Overture seed
+db/           Database migrations
+scripts/      Taxonomy generation, collector and verification scripts
+public/       Logo and static assets
+evidence/     Build and verification reports
+```
 
-## Screenshot status
+## Credits
 
-The requested 393px light/dark real-app screenshots for all six screens are **not included**. The Next.js app could not be launched because dependencies were unavailable, and no static mock screenshot is being represented as a real-app capture. Muse should capture Home (light/dark), All Sections (light/dark), Category List (light/dark), Results (light/dark), Contact Card (light/dark), and Empty State (light/dark) after installing dependencies and launching the production build.
+- Place data: [Overture Maps Foundation](https://overturemaps.org) and
+  [OpenStreetMap](https://www.openstreetmap.org) contributors.
+- Shell reference acknowledged in [ATTRIBUTION.md](ATTRIBUTION.md); the implementation
+  is clean-room.
 
-## Inputs and retained evidence
+## Author
 
-- Taxonomy source files and mapping CSV remain under `data/`.
-- Deterministic taxonomy generator and verifier remain under `scripts/`.
-- Gate 2 reports and prior Gate 2 screenshot evidence remain in `evidence/`; those older screenshots are not evidence of the Gate 3 redesign.
-- The supplied logo is retained at `public/logo.svg`.
+**Sudipto Kumar (Karn)**
 
-
-## All Sections label correction
-All 25 section tiles use the owner-approved short display labels. Full official taxonomy names remain on the section page headings. See `GATE3-LABEL-CORRECTION.md` and `evidence/VERIFY-LABEL-CORRECTION.md`.
-
-
-## Scrollbar visibility correction
-Scrollbar chrome is hidden globally across Chromium/WebKit, Firefox and legacy Microsoft engines; native scrolling remains enabled. See `GATE3-SCROLLBAR-CORRECTION.md`.
-
-
-## Gate 4 real Overture data
-The 2,400-record capped Overture Places slice is served server-side through `/api/contacts`. Only Business searches for ZIPs 90210/10001/60601 and Dentist/Restaurant/Attorney/Beauty salon are backed by this dataset. Person remains sample-labelled. See `GATE4-REAL-DATA-INTEGRATION.md`.
-
-
-## Gate 5 live OSM lookup
-Business lookups query public Overpass endpoints, use Nominatim as a fallback, then merge live OSM with the Gate 4 Overture snapshot. Person mode returns no data unless a professionally published source is configured. See `GATE5-LIVE-OSM.md` and run `bash scripts/test-live-90210-dentist.sh` after starting the app.
-
-
-## Gate 6 — Neon Postgres live data
-
-- The website reads Business contacts from Neon Postgres whenever `DATABASE_URL` is configured. Database changes are visible on the next search request; changing contact data does not require a Next.js redeploy.
-- `DATABASE_URL` is server-only and is never exposed through `NEXT_PUBLIC_*` or embedded in source.
-- When `DATABASE_URL` is absent, the API returns the bundled Overture JSON only as an explicitly labelled `Overture seed fallback`.
-- Run `db/migrations/0001_contacts.sql` through the Neon SQL editor, or run `npm run db:migrate` after setting `DATABASE_URL`.
-- Set `COLLECTOR_TOKEN` to a long random secret. The protected `POST /api/collector/refresh` endpoint fetches the current OSM + Overture merged result and upserts it into Neon.
-- `POST /api/collector/suppress` writes an operator suppression key; suppressed rows are excluded from subsequent database reads.
-- Run `npm run collector:refresh` on a schedule (GitHub Actions, cron, or another scheduler) with `DATABASE_URL`, `COLLECTOR_TOKEN`, `APP_BASE_URL` and the optional collector ZIP/category/section settings.
-- The database has a unique dedupe key, country+ZIP+category and country+ZIP+section indexes, plus a separate suppression table.
-- Collector updates do not require a redeploy. Code/schema changes still require a normal deployment.
-- Person search remains empty unless a professionally published person-data provider is added. No synthetic person records are used.
-
-See `GATE6-NEON-DATABASE.md` for setup, schema, collector usage, and verification.
+[Portfolio](https://sudiptokumar.vercel.app) · [GitHub](https://github.com/SudiptoKumar) · [LinkedIn](https://www.linkedin.com/in/sudipto-kumar)
