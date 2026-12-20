@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-<rect width="256" height="256" rx="58" fill="#ffffff"/>
-<path d="M188 74a74 74 0 1 0 0 108" fill="none" stroke="#062a5e" stroke-width="34" stroke-linecap="round"/>
-<path d="M128 196l-24-34h48z" fill="#062a5e"/>
-<circle cx="128" cy="128" r="27" fill="#00a99d"/>
-</svg>
+<svg role="img" aria-label="RealContact logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="58" fill="#111827"/><path d="M128 36c40 0 68 28 68 66 0 49-68 110-68 110S60 151 60 102c0-38 28-66 68-66z" fill="none" stroke="#A3E635" stroke-width="22"/><circle cx="128" cy="102" r="34" fill="#FFFFFF"/><path d="M112 103l12 12 24-26" fill="none" stroke="#111827" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg>

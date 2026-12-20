@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <a href="https://findrealcontact.vercel.app"><img src="https://img.shields.io/badge/Live-findrealcontact.vercel.app-00a99d?style=flat-square" alt="Live site"></a>
-  <img src="https://img.shields.io/badge/Sections-25-062a5e?style=flat-square" alt="25 sections">
-  <img src="https://img.shields.io/badge/Categories-4%2C053-062a5e?style=flat-square" alt="4,053 categories">
+  <a href="https://findrealcontact.vercel.app"><img src="https://img.shields.io/badge/Live-findrealcontact.vercel.app-a3e635?style=flat-square" alt="Live site"></a>
+  <img src="https://img.shields.io/badge/Sections-25-111827?style=flat-square" alt="25 sections">
+  <img src="https://img.shields.io/badge/Categories-4%2C053-111827?style=flat-square" alt="4,053 categories">
   <img src="https://img.shields.io/badge/Next.js-15-black?style=flat-square" alt="Next.js 15">
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT license">
 </p>
