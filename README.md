@@ -92,6 +92,7 @@ Optional database: set `DATABASE_URL` (Neon Postgres) and `COLLECTOR_TOKEN` in y
 - OpenStreetMap contributors, ODbL
 - Overture Maps Foundation Places data
 - Category taxonomy with world counts supplied by the project owner
+- PostcodeDog (postcode.dog) postal-code fallback, GeoNames CC BY 4.0
 
 ## Author
 
