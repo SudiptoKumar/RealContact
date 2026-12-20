@@ -34,8 +34,11 @@ assert "readContacts" in route and "if (records.length) return" in route
 assert "Overture seed fallback" in route
 assert "resolveZip(zip: string, country: string): Promise<ZipLocation | null>" in provider
 assert "/api/postal/resolve" in provider and "country: request.zip.country" in provider
-assert "const [zip, setZip] = useState(\"90210\")" in ui
-assert 'useState(category?.slug ?? "dentist")' in ui
+settings=(root/"components/search-settings.tsx").read_text()
+assert 'zip:"90210"' in settings and 'chip:"dentist"' in settings
+assert 'void search(category)' in ui and 'startSearch(item)' in ui
+assert "mapping-panel" not in ui and 'Search this category' not in ui
+assert '"pet-store":[["shop","pet"]]' in route
 assert "await contactProvider.resolveZip(cleanZip, country)" in ui
 assert "COLLECTOR_TOKEN" in collector and "country" in collector
 assert "test-live-any-postal.sh" in (root/"GATE7-ANY-POSTAL.md").read_text()

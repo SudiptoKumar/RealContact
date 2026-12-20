@@ -22,13 +22,14 @@ type ContactRow = {
 import { COUNTRY_CODES, resolvePostalCode } from "@/lib/postal";
 import { providerJSON, nominatim } from "@/lib/osm-http";
 const LABELS: Record<string,string> = {
-  dentist:"Dentist", restaurant:"Restaurant", attorney:"Attorney", "beauty-salon":"Beauty salon",
+  "pet-store":"Pet store", dentist:"Dentist", restaurant:"Restaurant", attorney:"Attorney", "beauty-salon":"Beauty salon",
 };
 const OVERTURE_KEYS: Record<string,string> = {
   dentist:"dentist", restaurant:"restaurant", attorney:"attorney", "beauty-salon":"beauty-salon",
 };
 const FREE_MAIL = new Set(["gmail.com","googlemail.com","yahoo.com","yahoo.co.uk","hotmail.com","outlook.com","live.com","msn.com","icloud.com","me.com","mac.com","aol.com","proton.me","protonmail.com","gmx.com","mail.com","yandex.com","comcast.net","sbcglobal.net","att.net","verizon.net"]);
 const OSM_MAP: Record<string, Array<[string,string]>> = {
+  "pet-store":[["shop","pet"]],
   dentist:[["amenity","dentist"]],
   restaurant:[["amenity","restaurant"],["amenity","fast_food"],["amenity","food_court"]],
   attorney:[["office","lawyer"],["office","legal"]],
@@ -128,7 +129,7 @@ function fromOSM(el:OSMElement, point:Point, center:Point, label:string, checked
   const email=rawEmail && !isConsumerMailbox(rawEmail) ? rawEmail : "";
   const phone=first(tags,["contact:phone","phone","contact:mobile","mobile"]);
   const website=first(tags,["contact:website","website","url"]);
-  const businessType=first(tags,["shop","amenity","office","craft","tourism","leisure","healthcare"]) || label;
+  const businessType=tags.shop==="pet"?"Pet store":first(tags,["shop","amenity","office","craft","tourism","leisure","healthcare"]) || label;
   const addr=fullAddress(tags,"");
   return {
     id:`osm-${el.type}-${el.id}`, name, category:label, businessType,
@@ -190,7 +191,7 @@ async function nominatimFallback(tags:Tags,country:string,center:Point,radiusKm:
   const viewbox=[Math.max(-180,center.lon-dx),Math.min(90,center.lat+dy),
     Math.min(180,center.lon+dx),Math.max(-90,center.lat-dy)].join(",");
   const rows=await nominatim<PlaceHit>(new URLSearchParams({
-    q:`[${tags[0][1].replaceAll("_"," ")}]`,countrycodes:COUNTRY_CODES[country],
+    q:`[${tags[0][1]==="pet"?"pet shop":tags[0][1].replaceAll("_"," ")}]`,countrycodes:COUNTRY_CODES[country],
     bounded:"1",viewbox,format:"jsonv2",addressdetails:"1",extratags:"1",namedetails:"1",limit:"40"
   }));
   return rows.filter(row=>row?.osm_id && tags.some(([key,value])=>
@@ -272,13 +273,16 @@ export async function GET(request:NextRequest) {
     }
   }
   const provider=fallback?"Nominatim fallback":"Overpass";
+  if (!Object.hasOwn(OSM_MAP,slug) && SECTION_TAGS[sectionSlug]) {
+    live=live.map(row=>({...row,source:"Live OSM · Broader results",category:row.businessType}));
+  }
   const records=live.length?merge(live,base):base;
   const liveStatus=unavailable?"Live sources unavailable":!tags.length?"No OSM mapping":
     `${provider} · ${live.length} mapped records · ${searchedRadiusKm} km`;
   const incomplete=unavailable || (fallback && !live.length);
   const emptyReason=records.length?undefined:incomplete?
     "Live search incomplete. Please retry shortly.":!tags.length?
-    "No OSM mapping or matching seed records for this category.":
+    "No contacts available for this category.":
     `No matching OSM or Overture records within 25 km of ${zip}, ${country}.`;
   const coverageNote=[liveStatus,base.length?
     `${base.length} Overture seed rows${databaseConfigured()?"":" · DATABASE_URL missing"}`:""].filter(Boolean).join(" · ");

@@ -20,12 +20,12 @@ assert seed["mappingTierCounts"]=={"child":99,"exact":711,"fuzzy":83,"manual":62
 ui=(root/"components/real-contact-app.tsx").read_text()
 css=(root/"app/globals.css").read_text()
 assert "SECTION_ICONS" in ui and len(ui.split("const SECTION_ICONS: Record<string, typeof Utensils> = {",1)[1].split("};",1)[0].splitlines()) >= 25
-assert "contactProvider" in ui and "PROFESSIONALLY PUBLISHED ONLY" in ui
+assert "contactProvider" in ui and "Professional" in ui and "No professionally published person records" in (root/"app/api/contacts/route.ts").read_text()
 assert "tel:" in ui and "navigator.clipboard.writeText" in ui and ".csv`" in ui
 assert "taxonomy.generated.json" not in ui
 assert "/sections" in ui and "/section/" in ui and "/category/" in ui
 assert "unsafe-inline" not in (root/"middleware.ts").read_text()
-assert "logo.svg" in ui and (root/"public/logo.svg").is_file()
+assert "brand-logo" in ui and "logo.svg" in css and (root/"public/logo.svg").is_file()
 assert "gradient(" not in css and "backdrop-filter" not in css
 assert "-webkit-tap-highlight-color: transparent" in css
 assert not re.search(r"\b(rating|hours|open now)\b", ui.lower())

@@ -219,3 +219,17 @@ a { color: inherit; text-decoration: none; }
   width: 0;
   height: 0;
 }
+
+.result-heading { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; text-align:center; }
+.result-heading h1 { overflow-wrap:anywhere; }
+.zip-entry:focus-within { outline: 2px solid var(--focus); outline-offset:2px; }
+.zip-hint, .search-status { color:var(--text); font-weight:600; font-size:14px; }
+.search-status { display:flex; align-items:center; justify-content:center; gap:8px; padding:24px 0; }
+.result-main { flex:1; grid-template-columns:minmax(0,1fr); }
+.result-main small { font-size:11px; }
+.result-main b { font-size:14px; }
+.result-open > svg { flex-shrink:0; }
+.brand-logo { background:var(--color-white) url("/logo.svg") center / contain no-repeat; }
+.premium-result-row.no-call { grid-template-columns:minmax(0,1fr); }
+.result-main small, .result-main b { overflow-wrap:anywhere; white-space:normal; }
+.result-main small:first-of-type { text-transform:capitalize; }
