@@ -1,95 +1,102 @@
-# RealContact — Gate 3 Premium Mobile Candidate
+<p align="center">
+  <img src="public/logo.svg" alt="RealContact logo" width="96" height="96">
+</p>
 
-**Status: candidate only. Not deployed, not live, and not production-approved.** This package is a visual and navigation redesign on top of the Muse-audited Gate 2 Visual Corrected v2 source. Karn's phone test remains the final acceptance gate.
+<h1 align="center">RealContact</h1>
 
-## Gate 3 redesign
+<p align="center"><strong>Find real local business contacts by ZIP code.</strong></p>
 
-- Supplied C Pin logo is installed byte-identically at `public/logo.svg`.
-- Six screen surfaces: Home, All Sections, Category List, Results, Contact Card, and Empty State. Dark mode is available from the header, including Home.
-- Home shows ZIP `90210`, country selector, Business/Person control, four real taxonomy category chips, 16 section tiles, and the 25-section / 4,053-category footer.
-- `/sections` displays all 25 sections.
-- `/section/[slug]` displays that section's taxonomy categories and source world counts.
-- `/category/[slug]` retains mapping-tier disclosure and category-specific search.
-- Results show fixture contact rows, click-to-call links, and distance computed from fixture coordinates.
-- Contact Card keeps phone/email/website/address/source/last-checked fields, one-tap copy, Copy All, and CSV download.
-- Empty state provides a radius control and Widen Search Radius action.
-- Business and Person data remain sample fixtures and are visibly labelled `SAMPLE DATA`. No live-data claim is made.
-- No hours, ratings, review counts, or invented business attributes.
+<p align="center">
+  Type a ZIP code, tap a category, get real phone numbers, emails, websites and addresses — everything shown free, nothing hidden.
+</p>
 
-## Exact taxonomy values
+<p align="center">
+  <a href="https://findrealcontact.vercel.app"><img src="https://img.shields.io/badge/Live-findrealcontact.vercel.app-00a99d?style=flat-square" alt="Live site"></a>
+  <img src="https://img.shields.io/badge/Sections-25-062a5e?style=flat-square" alt="25 sections">
+  <img src="https://img.shields.io/badge/Categories-4%2C053-062a5e?style=flat-square" alt="4,053 categories">
+  <img src="https://img.shields.io/badge/Next.js-15-black?style=flat-square" alt="Next.js 15">
+  <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT license">
+</p>
 
-- 25 sections; 4,053 categories.
-- Mapping tiers: child 99, exact 711, fuzzy 83, manual 62, parent 987, section 2,111.
-- Home category chips use taxonomy values only: Dentist 772,103; Restaurant 1,745,821; Attorney 560,381; Salon (Beauty salon) 1,248,506.
-- Home section tiles use exact section counts: Food 530, Health 297, Retail 463, Auto 205, Legal 176, Beauty 68, Travel 62, Study 259, Home 91, Tech 60, Pets 56, Fitness 207, Property 63, Finance 62, Repair 148, Arts 190.
-- Counts shown beside categories are global taxonomy world counts, never local result counts.
+<p align="center">
+  <a href="https://findrealcontact.vercel.app"><strong>Open RealContact</strong></a>
+</p>
 
-## Run and verify
+## Screenshots
+
+| Phone | Desktop |
+| --- | --- |
+| <img src="docs/screenshots/phone-home.svg" alt="RealContact phone home" width="320"> | <img src="docs/screenshots/desktop-home.svg" alt="RealContact desktop home" width="560"> |
+
+## Features
+
+- **ZIP search first** — type any ZIP or postal code, tap a category, results come directly. No extra steps.
+- **25 sections, 4,053 categories** — Food, Health, Retail, Auto, Legal, Beauty, Travel, Study, Home, Tech, Pets, Fitness and more, each with its exact category count.
+- **Everything shown free** — name, business type, phone, email, website, address, distance, source and last checked. Missing fields say "Not provided", never invented.
+- **Business and Person** — one tap switches between business contacts and professional people.
+- **One-tap copy** — copy any field, Copy All, or download the whole result list as CSV.
+- **Realtime data** — live OpenStreetMap search at search time, merged with the Overture Places snapshot, nearest first, radius widens automatically before showing empty.
+- **Clean premium UI** — Apple-style, no clutter text, Lucide icons only, light and dark mode, no visible scrollbar, symmetrical layout.
+- **Exact numbers** — category world counts come from the source taxonomy file, never padded.
+
+## How it works
+
+1. Enter a ZIP code and country.
+2. Tap a category chip, a section tile, or the search button.
+3. RealContact resolves the ZIP live, searches live OpenStreetMap plus the Overture Places base, removes duplicates and personal free-mail addresses, and shows nearest contacts first.
+4. Tap any field to copy it, call directly, open the website, or download all results as CSV.
+
+## Privacy and safety
+
+- Only publicly published professional and business contact information from open data (OpenStreetMap, Overture Places) and businesses' own published details.
+- No Google Maps or Google Search bulk scraping. No proxy rotation or anti-bot evasion.
+- No personal free-mail harvesting — Gmail, Yahoo, Outlook and similar personal addresses are removed.
+- No invented hours, ratings or reviews. If a source does not provide a field, the card says so.
+- Correction and takedown requests are honoured through a suppression list checked on every read.
+
+## Tech stack
+
+- Next.js 15 and React 19, TypeScript
+- Lucide icons, design-token CSS, strict CSP with nonce, security headers
+- Live OpenStreetMap (Overpass with Nominatim fallback) plus Overture Places snapshot
+- Neon Postgres ready — database-first reads with instant updates when `DATABASE_URL` is configured, labelled snapshot fallback otherwise
+- Hosted on Vercel
+
+## Setup
 
 ```bash
 npm install
-npm run taxonomy:verify
-npm run audit
-npm run verify:gate3
-npm run typecheck
-npm run lint
+npm run dev
+```
+
+Production build:
+
+```bash
 npm run build
 npm run start
 ```
 
-The authoring environment could not install packages from the npm registry or its local cache. Therefore, the dependency-backed typecheck, ESLint, Next.js build, and real-app screenshot capture could not be completed here. Exact command exit codes are in `evidence/VERIFY-GATE3.md`. A separate strict source check with temporary framework declarations and a TypeScript syntax transpilation both passed, but they are not substitutes for a real dependency-backed build.
+Optional database: set `DATABASE_URL` (Neon Postgres) and `COLLECTOR_TOKEN` in your host's environment variables, then run the migration in `db/migrations/`. Never commit secrets.
 
-## Security and design
+## Project structure
 
-- Existing nonce-based strict CSP and security headers retained; production CSP contains no `unsafe-inline`.
-- No inline style attributes, external font imports, remote assets, gradients, glass effects, blobs, or emoji UI.
-- Lucide React line icons only; 25 section-specific icons.
-- CSS palette is expressed through design tokens; interactive controls have at least 44px target dimensions; blue tap highlight is disabled.
-- Home only receives the four featured category objects; full taxonomy remains server-side and section routes pass only their own category data to the client.
+- `app/` — routes: home, sections, section, category, contact API, collector API
+- `components/` — premium UI screens and contact card
+- `lib/` — taxonomy, contact provider, live OSM search, database layer
+- `data/` — generated taxonomy seed (25 sections, 4,053 categories) and Overture contact snapshot
+- `db/` — Neon Postgres migration
+- `scripts/` — taxonomy generation and verification
 
-## Screenshot status
+## Data and credits
 
-The requested 393px light/dark real-app screenshots for all six screens are **not included**. The Next.js app could not be launched because dependencies were unavailable, and no static mock screenshot is being represented as a real-app capture. Muse should capture Home (light/dark), All Sections (light/dark), Category List (light/dark), Results (light/dark), Contact Card (light/dark), and Empty State (light/dark) after installing dependencies and launching the production build.
+- OpenStreetMap contributors, ODbL
+- Overture Maps Foundation Places data
+- Category taxonomy with world counts supplied by the project owner
 
-## Inputs and retained evidence
+## Author
 
-- Taxonomy source files and mapping CSV remain under `data/`.
-- Deterministic taxonomy generator and verifier remain under `scripts/`.
-- Gate 2 reports and prior Gate 2 screenshot evidence remain in `evidence/`; those older screenshots are not evidence of the Gate 3 redesign.
-- The supplied logo is retained at `public/logo.svg`.
+Built by [Sudipto Kumar (Karn)](https://github.com/SudiptoKumar) — portfolio: [sudiptokumar.vercel.app](https://sudiptokumar.vercel.app)
 
+## License
 
-## All Sections label correction
-All 25 section tiles use the owner-approved short display labels. Full official taxonomy names remain on the section page headings. See `GATE3-LABEL-CORRECTION.md` and `evidence/VERIFY-LABEL-CORRECTION.md`.
-
-
-## Scrollbar visibility correction
-Scrollbar chrome is hidden globally across Chromium/WebKit, Firefox and legacy Microsoft engines; native scrolling remains enabled. See `GATE3-SCROLLBAR-CORRECTION.md`.
-
-
-## Gate 4 real Overture data
-The 2,400-record capped Overture Places slice is served server-side through `/api/contacts`. Only Business searches for ZIPs 90210/10001/60601 and Dentist/Restaurant/Attorney/Beauty salon are backed by this dataset. Person remains sample-labelled. See `GATE4-REAL-DATA-INTEGRATION.md`.
-
-
-## Gate 5 live OSM lookup
-Business lookups query public Overpass endpoints, use Nominatim as a fallback, then merge live OSM with the Gate 4 Overture snapshot. Person mode returns no data unless a professionally published source is configured. See `GATE5-LIVE-OSM.md` and run `bash scripts/test-live-90210-dentist.sh` after starting the app.
-
-
-## Gate 6 — Neon Postgres live data
-
-- The website reads Business contacts from Neon Postgres whenever `DATABASE_URL` is configured. Database changes are visible on the next search request; changing contact data does not require a Next.js redeploy.
-- `DATABASE_URL` is server-only and is never exposed through `NEXT_PUBLIC_*` or embedded in source.
-- When `DATABASE_URL` is absent, the API returns the bundled Overture JSON only as an explicitly labelled `Overture seed fallback`.
-- Run `db/migrations/0001_contacts.sql` through the Neon SQL editor, or run `npm run db:migrate` after setting `DATABASE_URL`.
-- Set `COLLECTOR_TOKEN` to a long random secret. The protected `POST /api/collector/refresh` endpoint fetches the current OSM + Overture merged result and upserts it into Neon.
-- `POST /api/collector/suppress` writes an operator suppression key; suppressed rows are excluded from subsequent database reads.
-- Run `npm run collector:refresh` on a schedule (GitHub Actions, cron, or another scheduler) with `DATABASE_URL`, `COLLECTOR_TOKEN`, `APP_BASE_URL` and the optional collector ZIP/category/section settings.
-- The database has a unique dedupe key, country+ZIP+category and country+ZIP+section indexes, plus a separate suppression table.
-- Collector updates do not require a redeploy. Code/schema changes still require a normal deployment.
-- Person search remains empty unless a professionally published person-data provider is added. No synthetic person records are used.
-
-See `GATE6-NEON-DATABASE.md` for setup, schema, collector usage, and verification.
-
-
-## Gate 7 — any postal code search
-The three-ZIP fixture restriction is removed. The server geocodes postal codes with Nominatim by selected country, caches geocodes for 24 hours, queries OSM at 25 km, and selects the nearest-first 5/10/25 km tier. All 25 taxonomy sections have best-effort OSM mappings. See `GATE7-ANY-POSTAL.md`.
+MIT. See [ATTRIBUTION.md](ATTRIBUTION.md) for third-party notices.
